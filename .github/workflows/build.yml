@@ -58,6 +58,7 @@ jobs:
           test -d "$APP"
           test -f "$APP/rumble-bridge.js"
           test -f "$APP/GFNRumble"   # 실행 파일이 없으면 실패
+          test -f "$APP/Assets.car"   # 앱 아이콘 에셋이 컴파일되지 않으면 실패
           # 빌드 번호가 제대로 들어갔는지 확인 (SideStore 업데이트용)
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "${{ github.run_number }}"
           mkdir Payload
@@ -85,7 +86,7 @@ jobs:
               "developerName": "Lunorsun",
               "subtitle": "지포스 나우에 컨트롤러 진동을 더해요",
               "localizedDescription": "아이패드 지포스 나우용 진동·햅틱 앱",
-              "iconURL": f"https://opengraph.githubassets.com/1/{repo}",
+              "iconURL": f"https://github.com/{repo}/releases/download/build-{run}/AppIcon.png",
               "tintColor": "76B900",
               "category": "utilities",
               "versions": [{
@@ -141,3 +142,4 @@ jobs:
           files: |
             GFNRumble.ipa
             source.json
+            GFNRumble/Assets.xcassets/AppIcon.appiconset/AppIcon.png
