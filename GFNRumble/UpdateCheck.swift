@@ -68,7 +68,7 @@ final class UpdateCheck {
                 self.latestBuild = build
                 if build > self.currentBuild {
                     self.lastResult = "새 버전 build-\(build) 있음"
-                    show("새 버전 build-\(build)이 나왔어요 (지금 build-\(self.currentBuild)). SideStore 또는 PC iloader로 업데이트해 주세요.")
+                    show("새 버전 build-\(build)이 나왔어요 (지금 build-\(self.currentBuild)). PC에서 새 IPA를 받아 Sideloadly Wi-Fi로 업데이트해 주세요.")
                 } else {
                     self.lastResult = "최신 버전이에요 (build-\(self.currentBuild))"
                     if force { show("최신 버전이에요 (build-\(self.currentBuild)).") }

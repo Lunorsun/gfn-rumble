@@ -224,8 +224,8 @@ final class WebViewController: UIViewController {
             AppSettings.shared.rumbleEnabled = !rumbleOn
         })
         if ExpiryMonitor.shared.isExpiringSoon {
-            sheet.addAction(UIAlertAction(title: "SideStore 열기 (무선 갱신)", style: .default) { [weak self] _ in
-                self?.openSideStore()
+            sheet.addAction(UIAlertAction(title: "Sideloadly Wi-Fi 갱신 안내", style: .default) { [weak self] _ in
+                self?.showSideloadlyGuide()
             })
         }
         sheet.addAction(UIAlertAction(title: "설정", style: .default) { [weak self] _ in
@@ -290,13 +290,9 @@ final class WebViewController: UIViewController {
         }
     }
 
-    private func openSideStore() {
-        guard let url = URL(string: "sidestore://") else { return }
-        UIApplication.shared.open(url, options: [:]) { [weak self] ok in
-            guard !ok else { return }
-            self?.showInfo("SideStore를 열지 못했어요",
-                           "홈 화면에서 LocalDevVPN을 먼저 연결(Connect)한 뒤 SideStore 앱을 직접 열어 Refresh All을 눌러 주세요.")
-        }
+    private func showSideloadlyGuide() {
+        showInfo("Sideloadly Wi-Fi 갱신 방법",
+                 "1. 노트북을 켜고 같은 Wi-Fi에 연결해요.\n2. 아이패드 잠금을 잠깐 풀어 두면 PC의 Sideloadly가 자동으로 7일 갱신해요.\n3. 안 되면 PC에서 Sideloadly 창을 열고 아이패드(Wi-Fi)를 확인해 주세요.")
     }
 
     private func showStatus() {

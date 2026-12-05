@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// SideStore 서명 만료 알림.
+/// 서명 만료 알림 (Sideloadly Wi-Fi 기준).
 ///
 /// 보안 벽 (빌드할 때 scripts/security-check.sh가 검사합니다):
 /// - 앱 안의 서명 파일(embedded.mobileprovision)에서 'ExpirationDate' 하나만 읽고, 나머지 내용은 바로 버립니다.
@@ -61,7 +61,7 @@ final class ExpiryMonitor: NSObject {
         let when = Self.dateText(expiry)
         let remaining = expiry.timeIntervalSince(now)
         if remaining <= 0 {
-            return "\(when) 만료됨 · SideStore 갱신 또는 PC(iloader)로 다시 설치가 필요해요"
+            return "\(when) 만료됨 · 노트북을 켜고 같은 Wi-Fi에서 Sideloadly로 다시 설치해 주세요"
         }
         return "\(when) 만료 · \(Self.remainingText(remaining)) 남음"
     }
@@ -79,9 +79,9 @@ final class ExpiryMonitor: NSObject {
         let remaining = expiry.timeIntervalSince(now)
         guard remaining > 0, remaining <= TimeInterval(Self.warnDays * 24 * 3600) else { return nil }
         if isOnWiFi {
-            return "Wi-Fi 연결됨 · 서명 만료까지 \(Self.remainingText(remaining)) 남았어요. 지금 LocalDevVPN을 켜고 SideStore에서 Refresh All을 눌러 갱신해 두세요."
+            return "만료 임박(\(Self.remainingText(remaining)) 남음) · 노트북을 켜고 같은 Wi-Fi에 연결해 두면 Sideloadly가 자동 갱신해요."
         }
-        return "서명 만료까지 \(Self.remainingText(remaining)) 남았어요. Wi-Fi 연결 후 LocalDevVPN을 켜고 SideStore에서 Refresh All을 눌러 주세요. SideStore가 안 열리면 PC의 iloader로 다시 설치하면 돼요."
+        return "서명 만료까지 \(Self.remainingText(remaining)) 남았어요. 노트북을 켜고 같은 Wi-Fi에 연결해 두면 Sideloadly가 자동 갱신해요."
     }
 
     static func remainingText(_ seconds: TimeInterval) -> String {
@@ -134,9 +134,9 @@ final class ExpiryMonitor: NSObject {
     private static func notificationBody(expiry: Date, fireDate: Date) -> String {
         let remaining = expiry.timeIntervalSince(fireDate)
         if remaining <= 60 {
-            return "서명이 만료됐어요. Wi-Fi에서 SideStore가 열리면 LocalDevVPN을 켜고 Refresh All을, 안 열리면 PC의 iloader로 다시 설치해 주세요."
+            return "서명이 만료됐어요. 노트북을 켜고 같은 Wi-Fi에서 Sideloadly로 다시 설치해 주세요."
         }
-        return "서명 만료까지 \(remainingText(remaining)) 남았어요. Wi-Fi에서 LocalDevVPN을 켜고 SideStore → My Apps → Refresh All을 눌러 주세요(노트북 필요 없음). 이미 갱신했다면 GFN Rumble을 한 번 열어 주세요."
+        return "만료 임박(\(remainingText(remaining)) 남음) · 노트북을 켜고 같은 Wi-Fi에 연결해 두면 Sideloadly가 자동 갱신해요. 이미 갱신했다면 GFN Rumble을 한 번 열어 주세요."
     }
 
     /// 알림 시각 목록 (시간순).

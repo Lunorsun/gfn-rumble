@@ -322,7 +322,7 @@ final class SettingsViewController: UITableViewController {
         let s = AppSettings.shared
         return [
             Section(title: "서명 만료",
-                    footer: "만료 전에 LocalDevVPN을 켜고 SideStore → My Apps → Refresh All을 눌러 주세요. 만료 3일 전부터 매일 밤 9시에 알려 드려요.",
+                    footer: "만료 전에 노트북을 켜고 같은 Wi-Fi에 연결해 두면 Sideloadly가 자동 갱신해요. 만료 3일 전부터 매일 밤 9시에 알려 드려요.",
                     rows: [.info(ExpiryMonitor.shared.statusText())]),
 
             Section(title: "자주 쓰는 것",
@@ -612,18 +612,10 @@ final class SettingsViewController: UITableViewController {
             let s = AppSettings.shared
             return [
                 Section(title: "연결·무선 갱신",
-                        footer: "SideStore 무선 갱신은 노트북 없이 Wi-Fi + LocalDevVPN만으로 동작해요.",
+                        footer: "노트북을 켜고 같은 Wi-Fi에 연결해 두면 Sideloadly가 선 없이 자동 갱신해요.",
                         rows: [
                     .info("네트워크: \(WarningCenter.shared.currentNetworkSummary)\n서명: \(ExpiryMonitor.shared.statusText())"),
-                    .action(title: "SideStore 열기 (무선 갱신)") { [weak screen] in
-                        guard let url = URL(string: "sidestore://") else { return }
-                        UIApplication.shared.open(url, options: [:]) { ok in
-                            guard !ok else { return }
-                            screen?.alert("SideStore를 열지 못했어요",
-                                          "홈 화면에서 LocalDevVPN을 먼저 연결(Connect)한 뒤 SideStore 앱을 직접 열어 Refresh All을 눌러 주세요.")
-                        }
-                    },
-                    .action(title: "Wi-Fi 최적화 · 자동 갱신 가이드") { [weak screen] in
+                    .action(title: "Wi-Fi 최적화 · Sideloadly 갱신 가이드") { [weak screen] in
                         screen?.navigationController?.pushViewController(WifiGuideViewController(), animated: true)
                     }
                 ]),
@@ -890,12 +882,12 @@ final class QualityGuideViewController: UIViewController {
     }
 }
 
-/// Wi-Fi 게임 최적화와 SideStore 무선 자동 갱신 안내.
+/// Wi-Fi 게임 최적화와 Sideloadly 무선 자동 갱신 안내.
 final class WifiGuideViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "Wi-Fi 최적화 · 자동 갱신"
+        title = "Wi-Fi 최적화 · Sideloadly"
         view.backgroundColor = .systemGroupedBackground
         let text = UITextView(frame: view.bounds)
         text.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -910,15 +902,11 @@ final class WifiGuideViewController: UIViewController {
         • 공유기 가까운 곳 사용 & 다른 기기 대용량 다운로드 줄이기.
         • 게임 중 손실 3% 이상이나 지연 80ms 이상이 15초 넘게 이어지면 화면 배너로 바로 알려 드려요.
 
-        2. 선 없이 SideStore 자동 갱신 (노트북 필요 없음)
-        • SideStore 방식은 PC를 켜지 않아도 아이패드 혼자 Wi-Fi에서 갱신돼요.
-        • '자동화'는 아이패드 기본 '단축어' 앱이 정해진 시각(또는 Wi-Fi 연결 시)에 알아서 갱신 버튼을 대신 눌러 주는 기능이에요.
-
-        [단축어 자동화 설정 순서]
-        1) 아이패드 설정 → 일반 → 백그라운드 앱 새로 고침 → SideStore 켜기.
-        2) 단축어 앱 → 자동화 → '+' → '특정 시간'(예: 매일 새벽) → '즉시 실행'.
-        3) 동작 추가: LocalDevVPN 연결(Connect) → SideStore 'Refresh All Apps'.
-        4) 자동 갱신이 건너뛰어져도 만료 3일 전부터 Wi-Fi 연결 시 알림이 뜨니, 그때 'SideStore 열기'를 누르시면 돼요.
+        2. Sideloadly Wi-Fi 무선 자동 갱신
+        • 노트북과 아이패드가 같은 Wi-Fi에 연결되어 있고 아이패드 화면 잠금을 잠깐 풀어 두면 PC의 Sideloadly가 선 없이 자동으로 7일 갱신해 줘요.
+        • 최초 1회 USB 연결 후 PC의 'Apple 기기' 앱 → 일반 → 'Wi-Fi에 연결되었을 때 이 iPad 보기'를 체크해야 무선 연결이 유지돼요.
+        • PC 오른쪽 아래 트레이의 Sideloadly 아이콘 → Installed Apps에서 자동 갱신 상태를 확인할 수 있어요.
+        • 집 밖(다른 Wi-Fi)에서는 노트북과 Wi-Fi가 달라 자동 갱신이 안 되므로, 만료 알림이 뜨면 집 Wi-Fi에서 노트북을 한 번 켜 두세요.
         """
         view.addSubview(text)
     }

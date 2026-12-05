@@ -192,7 +192,7 @@ final class WarningCenter {
             warnWifi("hotspot", "핫스팟 Wi-Fi에 연결돼 있어요. 일반 5GHz Wi-Fi보다 끊김이 생길 수 있어요.")
         } else if !firstCheck && wifi && !expensive && (!lastWasWiFi || lastPathStatus != .satisfied) {
             if ExpiryMonitor.shared.isExpiringSoon {
-                warnWifi("wifiExpiry", "Wi-Fi에 연결됐어요! 서명 만료가 가까우니 지금 LocalDevVPN 켜고 SideStore에서 갱신해 두세요.")
+                warnWifi("wifiExpiry", "Wi-Fi에 연결됐어요! 만료 임박이니 노트북을 켜고 같은 Wi-Fi에 두면 Sideloadly가 자동 갱신해요.")
             } else if lastPathStatus != .satisfied {
                 show("Wi-Fi에 다시 연결됐어요.", duration: 4)
             }
