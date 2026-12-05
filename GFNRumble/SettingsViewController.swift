@@ -341,7 +341,7 @@ final class SettingsViewController: UITableViewController {
                       warn: false, make: { [unowned self] in self.controllerScreen() }),
                 .link(title: "화면", detail: { s.videoFit.title },
                       warn: false, make: { [unowned self] in self.displayScreen() }),
-                .link(title: "알림·경고", detail: { s.warningsEnabled || s.sessionAlertsEnabled ? "켜짐" : "꺼짐" },
+                .link(title: "알림·경고", detail: { s.wifiAlertsEnabled || s.warningsEnabled || s.sessionAlertsEnabled ? "켜짐" : "꺼짐" },
                       warn: false, make: { [unowned self] in self.alertsScreen() }),
                 .link(title: "내 설정 저장 칸", detail: { "" },
                       warn: false, make: { [unowned self] in self.slotsScreen() })
@@ -608,14 +608,36 @@ final class SettingsViewController: UITableViewController {
     }
 
     private func alertsScreen() -> UIViewController {
-        SettingsViewController(title: "알림·경고", showsResetAll: false) { _ in
+        SettingsViewController(title: "알림·경고", showsResetAll: false) { screen in
             let s = AppSettings.shared
-            return [Section(title: "알림·경고", footer: "대기열·잠수 경고는 앱이 화면에 켜져 있을 때만 동작해요.", rows: [
-                .toggle(title: "배터리·발열·연결 경고", get: { s.warningsEnabled },
-                        set: { s.warningsEnabled = $0 }, confirmOn: nil),
-                .toggle(title: "대기열 끝·잠수 경고", get: { s.sessionAlertsEnabled },
-                        set: { s.sessionAlertsEnabled = $0 }, confirmOn: nil)
-            ])]
+            return [
+                Section(title: "연결·무선 갱신",
+                        footer: "SideStore 무선 갱신은 노트북 없이 Wi-Fi + LocalDevVPN만으로 동작해요.",
+                        rows: [
+                    .info("네트워크: \(WarningCenter.shared.currentNetworkSummary)\n서명: \(ExpiryMonitor.shared.statusText())"),
+                    .action(title: "SideStore 열기 (무선 갱신)") { [weak screen] in
+                        guard let url = URL(string: "sidestore://") else { return }
+                        UIApplication.shared.open(url, options: [:]) { ok in
+                            guard !ok else { return }
+                            screen?.alert("SideStore를 열지 못했어요",
+                                          "홈 화면에서 LocalDevVPN을 먼저 연결(Connect)한 뒤 SideStore 앱을 직접 열어 Refresh All을 눌러 주세요.")
+                        }
+                    },
+                    .action(title: "Wi-Fi 최적화 · 자동 갱신 가이드") { [weak screen] in
+                        screen?.navigationController?.pushViewController(WifiGuideViewController(), animated: true)
+                    }
+                ]),
+                Section(title: "알림·경고",
+                        footer: "Wi-Fi 경고는 저데이터 모드·핫스팟·패킷 손실·지연(핑)을 알려 줘요. 대기열·잠수 경고는 앱이 화면에 켜져 있을 때만 동작해요.",
+                        rows: [
+                    .toggle(title: "Wi-Fi 최적화·품질 경고", get: { s.wifiAlertsEnabled },
+                            set: { s.wifiAlertsEnabled = $0 }, confirmOn: nil),
+                    .toggle(title: "배터리·발열·연결 경고", get: { s.warningsEnabled },
+                            set: { s.warningsEnabled = $0 }, confirmOn: nil),
+                    .toggle(title: "대기열 끝·잠수 경고", get: { s.sessionAlertsEnabled },
+                            set: { s.sessionAlertsEnabled = $0 }, confirmOn: nil)
+                ])
+            ]
         }
     }
 
@@ -863,6 +885,40 @@ final class QualityGuideViewController: UIViewController {
         • 120 FPS: 화면이 60Hz라 보이지 않아요.
         • 4K·HDR·AV1: 화면·칩이 지원하지 않아요.
         • VRR·V-Sync·Reflex: 지포스 나우 PC 앱 기능이라 브라우저판에는 없어요.
+        """
+        view.addSubview(text)
+    }
+}
+
+/// Wi-Fi 게임 최적화와 SideStore 무선 자동 갱신 안내.
+final class WifiGuideViewController: UIViewController {
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Wi-Fi 최적화 · 자동 갱신"
+        view.backgroundColor = .systemGroupedBackground
+        let text = UITextView(frame: view.bounds)
+        text.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        text.isEditable = false
+        text.backgroundColor = .clear
+        text.font = .systemFont(ofSize: 17)
+        text.textContainerInset = UIEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
+        text.text = """
+        1. 게임용 Wi-Fi 최적화 체크리스트
+        • 5GHz Wi-Fi 연결: 2.4GHz는 블루투스 컨트롤러와 간섭이 생겨 끊길 수 있어요.
+        • 저데이터 모드 끄기: 설정 → Wi-Fi → (i) → '저데이터 모드'가 켜져 있으면 화질과 무선 갱신이 제한돼요.
+        • 공유기 가까운 곳 사용 & 다른 기기 대용량 다운로드 줄이기.
+        • 게임 중 손실 3% 이상이나 지연 80ms 이상이 15초 넘게 이어지면 화면 배너로 바로 알려 드려요.
+
+        2. 선 없이 SideStore 자동 갱신 (노트북 필요 없음)
+        • SideStore 방식은 PC를 켜지 않아도 아이패드 혼자 Wi-Fi에서 갱신돼요.
+        • '자동화'는 아이패드 기본 '단축어' 앱이 정해진 시각(또는 Wi-Fi 연결 시)에 알아서 갱신 버튼을 대신 눌러 주는 기능이에요.
+
+        [단축어 자동화 설정 순서]
+        1) 아이패드 설정 → 일반 → 백그라운드 앱 새로 고침 → SideStore 켜기.
+        2) 단축어 앱 → 자동화 → '+' → '특정 시간'(예: 매일 새벽) → '즉시 실행'.
+        3) 동작 추가: LocalDevVPN 연결(Connect) → SideStore 'Refresh All Apps'.
+        4) 자동 갱신이 건너뛰어져도 만료 3일 전부터 Wi-Fi 연결 시 알림이 뜨니, 그때 'SideStore 열기'를 누르시면 돼요.
         """
         view.addSubview(text)
     }

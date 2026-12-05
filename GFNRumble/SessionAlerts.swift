@@ -40,6 +40,7 @@ final class QualityAlerts: NSObject, WKScriptMessageHandler {
 
     private var lowFpsCount = 0
     private var lossCount = 0
+    private var highRttCount = 0
     private var resolutionWarned = false
 
     /// 메뉴에 보여 줄 마지막으로 받은 화질 (없으면 nil)
@@ -49,6 +50,7 @@ final class QualityAlerts: NSObject, WKScriptMessageHandler {
     func reset() {
         lowFpsCount = 0
         lossCount = 0
+        highRttCount = 0
         resolutionWarned = false
     }
 
@@ -73,10 +75,38 @@ final class QualityAlerts: NSObject, WKScriptMessageHandler {
 
         func number(_ key: String) -> Double { (body[key] as? NSNumber)?.doubleValue ?? 0 }
         let width = Int(number("width")), height = Int(number("height"))
-        let fps = number("fps"), loss = number("loss")
+        let fps = number("fps"), loss = number("loss"), rtt = number("rtt")
         if width > 0 && height > 0 {
-            lastSummary = "\(width)x\(height) · \(Int(fps.rounded()))fps · 손실 \(String(format: "%.1f", loss))%"
+            let rttPart = rtt > 0 ? " · 지연 \(Int(rtt.rounded()))ms" : ""
+            lastSummary = "\(width)x\(height) · \(Int(fps.rounded()))fps\(rttPart) · 손실 \(String(format: "%.1f", loss))%"
         }
+
+        // 연결 불안정: 15초 넘게 손실 3% 이상
+        lossCount = loss >= 3 ? lossCount + 1 : 0
+        if lossCount == 3 {
+            if settings.request2K {
+                warnings.show("연결이 불안정해요 (손실 \(Int(loss.rounded()))%). 높은 해상도는 데이터를 많이 써요.", duration: 8)
+            } else {
+                warnings.warnWifi("wifiLoss", "Wi-Fi가 불안정해요 (손실 \(Int(loss.rounded()))%). 5GHz Wi-Fi나 공유기 가까운 곳으로 옮겨 보세요.")
+            }
+        }
+
+        // 지연(핑): 15초 넘게 80ms 이상
+        highRttCount = rtt >= 80 ? highRttCount + 1 : 0
+        if highRttCount == 3 {
+            warnings.warnWifi("wifiRtt", "Wi-Fi 지연이 커졌어요 (\(Int(rtt.rounded()))ms). 5GHz Wi-Fi 확인이나 다른 기기 다운로드를 줄여 보세요.")
+        }
+
+        // 끊김: 15초 넘게 45fps 미만
+        lowFpsCount = (fps > 0 && fps < 45) ? lowFpsCount + 1 : 0
+        if lowFpsCount == 3 {
+            if settings.request2K {
+                warnings.show("화면이 끊기고 있어요 (초당 \(Int(fps.rounded()))프레임). 해상도를 낮춰 보세요.", duration: 8)
+            } else {
+                warnings.warnWifi("wifiLowFps", "화면이 끊기고 있어요 (초당 \(Int(fps.rounded()))프레임). Wi-Fi 상태를 확인해 보세요.")
+            }
+        }
+
         guard settings.request2K else { return }
 
         // 요청한 해상도가 적용되지 않음 (스트림이 안정된 뒤 한 번만)
@@ -84,18 +114,6 @@ final class QualityAlerts: NSObject, WKScriptMessageHandler {
         if height > 0 && height < target.height - 50 && !resolutionWarned && number("seconds") >= 20 {
             resolutionWarned = true
             warnings.show("\(target.width)x\(target.height)가 적용되지 않았어요 (지금 \(width)x\(height)). 멤버십 등급이 안 되거나 서버가 낮춘 거예요.", duration: 8)
-        }
-
-        // 끊김: 15초 넘게 45fps 미만
-        lowFpsCount = (fps > 0 && fps < 45) ? lowFpsCount + 1 : 0
-        if lowFpsCount == 3 {
-            warnings.show("화면이 끊기고 있어요 (초당 \(Int(fps))프레임). 해상도를 낮춰 보세요.", duration: 8)
-        }
-
-        // 연결 불안정: 15초 넘게 손실 3% 이상
-        lossCount = loss >= 3 ? lossCount + 1 : 0
-        if lossCount == 3 {
-            warnings.show("연결이 불안정해요 (손실 \(Int(loss))%). 높은 해상도는 데이터를 많이 써요.", duration: 8)
         }
 
         // 발열

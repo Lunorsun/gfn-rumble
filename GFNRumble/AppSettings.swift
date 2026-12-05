@@ -281,6 +281,12 @@ final class AppSettings {
         set { defaults.set(newValue, forKey: key("warningsEnabled")); notify() }
     }
 
+    /// Wi-Fi 최적화·품질 경고 (저데이터 모드·핫스팟·손실·지연, 기본 켬)
+    var wifiAlertsEnabled: Bool {
+        get { bool("wifiAlertsEnabled", default: true) }
+        set { defaults.set(newValue, forKey: key("wifiAlertsEnabled")); notify() }
+    }
+
     /// 대기열 끝·잠수 경고 (기본 켬)
     var sessionAlertsEnabled: Bool {
         get { bool("sessionAlertsEnabled", default: true) }

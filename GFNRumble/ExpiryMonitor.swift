@@ -66,12 +66,22 @@ final class ExpiryMonitor: NSObject {
         return "\(when) 만료 · \(Self.remainingText(remaining)) 남음"
     }
 
+    /// 만료까지 warnDays(3일) 이하로 남았는지 (이미 만료된 경우 제외)
+    var isExpiringSoon: Bool {
+        guard let expiry = expirationDate else { return false }
+        let remaining = expiry.timeIntervalSinceNow
+        return remaining > 0 && remaining <= TimeInterval(Self.warnDays * 24 * 3600)
+    }
+
     /// 만료까지 3일 이하로 남았으면 화면에 띄울 안내 문구. 아니면 nil.
-    func bannerText(now: Date = Date()) -> String? {
+    func bannerText(now: Date = Date(), isOnWiFi: Bool = false) -> String? {
         guard let expiry = expirationDate else { return nil }
         let remaining = expiry.timeIntervalSince(now)
         guard remaining > 0, remaining <= TimeInterval(Self.warnDays * 24 * 3600) else { return nil }
-        return "서명 만료까지 \(Self.remainingText(remaining)) 남았어요. LocalDevVPN을 켜고 SideStore에서 Refresh All을 눌러 주세요. SideStore가 안 열리면 PC의 iloader로 다시 설치하면 돼요."
+        if isOnWiFi {
+            return "Wi-Fi 연결됨 · 서명 만료까지 \(Self.remainingText(remaining)) 남았어요. 지금 LocalDevVPN을 켜고 SideStore에서 Refresh All을 눌러 갱신해 두세요."
+        }
+        return "서명 만료까지 \(Self.remainingText(remaining)) 남았어요. Wi-Fi 연결 후 LocalDevVPN을 켜고 SideStore에서 Refresh All을 눌러 주세요. SideStore가 안 열리면 PC의 iloader로 다시 설치하면 돼요."
     }
 
     static func remainingText(_ seconds: TimeInterval) -> String {
@@ -124,9 +134,9 @@ final class ExpiryMonitor: NSObject {
     private static func notificationBody(expiry: Date, fireDate: Date) -> String {
         let remaining = expiry.timeIntervalSince(fireDate)
         if remaining <= 60 {
-            return "서명이 만료됐어요. SideStore가 열리면 LocalDevVPN을 켜고 Refresh All을, 안 열리면 PC의 iloader로 다시 설치해 주세요."
+            return "서명이 만료됐어요. Wi-Fi에서 SideStore가 열리면 LocalDevVPN을 켜고 Refresh All을, 안 열리면 PC의 iloader로 다시 설치해 주세요."
         }
-        return "서명 만료까지 \(remainingText(remaining)) 남았어요. LocalDevVPN을 켜고 SideStore → My Apps → Refresh All을 눌러 주세요. SideStore가 안 열리면 PC의 iloader로 다시 설치하면 돼요. 이미 갱신했다면 GFN Rumble을 한 번 열어 주세요."
+        return "서명 만료까지 \(remainingText(remaining)) 남았어요. Wi-Fi에서 LocalDevVPN을 켜고 SideStore → My Apps → Refresh All을 눌러 주세요(노트북 필요 없음). 이미 갱신했다면 GFN Rumble을 한 번 열어 주세요."
     }
 
     /// 알림 시각 목록 (시간순).

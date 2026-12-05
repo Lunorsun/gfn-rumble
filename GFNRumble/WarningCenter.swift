@@ -14,7 +14,13 @@ final class WarningCenter {
     private var started = false
     private var pathMonitor: NWPathMonitor?
     private var lastPathStatus: NWPath.Status?
+    private var lastWasWiFi = false
     private var lastWasCellular = false
+    private var lastIsExpensive = false
+    private var lastIsConstrained = false
+
+    private(set) var currentNetworkSummary: String = "확인 중"
+    private(set) var isOnWiFi: Bool = false
 
     private init() {
         banner.numberOfLines = 0
@@ -67,6 +73,15 @@ final class WarningCenter {
         show(message)
     }
 
+    /// Wi-Fi 최적화·품질 경고 (설정의 wifiAlertsEnabled 기준, 10분 쿨다운)
+    func warnWifi(_ key: String, _ message: String) {
+        guard AppSettings.shared.wifiAlertsEnabled else { return }
+        let now = Date()
+        if let last = lastShown[key], now.timeIntervalSince(last) < 600 { return }
+        lastShown[key] = now
+        show(message)
+    }
+
     // MARK: - 감시 시작
 
     func start() {
@@ -89,8 +104,15 @@ final class WarningCenter {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let status = path.status
+            let wifi = path.usesInterfaceType(.wifi)
             let cellular = path.usesInterfaceType(.cellular)
-            DispatchQueue.main.async { self?.handlePath(status: status, cellular: cellular) }
+            let wired = path.usesInterfaceType(.wiredEthernet)
+            let expensive = path.isExpensive
+            let constrained = path.isConstrained
+            DispatchQueue.main.async {
+                self?.handlePath(status: status, wifi: wifi, cellular: cellular,
+                                 wired: wired, expensive: expensive, constrained: constrained)
+            }
         }
         monitor.start(queue: DispatchQueue(label: "GFNRumble.path"))
         pathMonitor = monitor
@@ -129,16 +151,51 @@ final class WarningCenter {
         }
     }
 
-    private func handlePath(status: NWPath.Status, cellular: Bool) {
+    private func handlePath(status: NWPath.Status, wifi: Bool, cellular: Bool,
+                            wired: Bool, expensive: Bool, constrained: Bool) {
+        let firstCheck = (lastPathStatus == nil)
         defer {
             lastPathStatus = status
+            lastWasWiFi = wifi
             lastWasCellular = cellular
+            lastIsExpensive = expensive
+            lastIsConstrained = constrained
         }
-        guard lastPathStatus != nil else { return }   // 처음 상태는 알리지 않음
-        if status != .satisfied && lastPathStatus == .satisfied {
+
+        isOnWiFi = (status == .satisfied && wifi && !expensive)
+        if status != .satisfied {
+            currentNetworkSummary = "연결 끊김"
+        } else {
+            let base = wired ? "유선(이더넷)" : (wifi ? "Wi-Fi" : (cellular ? "셀룰러" : "연결됨"))
+            var tags: [String] = []
+            if wifi && expensive { tags.append("핫스팟") }
+            if constrained { tags.append("저데이터 모드") }
+            currentNetworkSummary = tags.isEmpty ? base : "\(base) (\(tags.joined(separator: ", ")))"
+        }
+
+        if !firstCheck && status != .satisfied && lastPathStatus == .satisfied {
             warn("offline", "인터넷 연결이 끊겼어요.")
-        } else if status == .satisfied && cellular && !lastWasCellular {
-            warn("cellular", "셀룰러로 바뀌었어요. 데이터가 많이 쓰일 수 있어요.")
+            return
+        }
+        guard status == .satisfied else { return }
+
+        if constrained && (firstCheck || !lastIsConstrained) {
+            warnWifi("constrained", "저데이터 모드가 켜져 있어요. 게임 화질이 떨어지거나 무선 갱신이 막힐 수 있어요.")
+        }
+        if cellular && !lastWasCellular {
+            if firstCheck {
+                warnWifi("cellularStart", "지금 셀룰러로 연결돼 있어요. Wi-Fi로 연결하면 더 안정적이고 데이터도 아낄 수 있어요.")
+            } else {
+                warn("cellular", "셀룰러로 바뀌었어요. 데이터가 많이 쓰일 수 있어요.")
+            }
+        } else if wifi && expensive && (firstCheck || !lastIsExpensive) {
+            warnWifi("hotspot", "핫스팟 Wi-Fi에 연결돼 있어요. 일반 5GHz Wi-Fi보다 끊김이 생길 수 있어요.")
+        } else if !firstCheck && wifi && !expensive && (!lastWasWiFi || lastPathStatus != .satisfied) {
+            if ExpiryMonitor.shared.isExpiringSoon {
+                warnWifi("wifiExpiry", "Wi-Fi에 연결됐어요! 서명 만료가 가까우니 지금 LocalDevVPN 켜고 SideStore에서 갱신해 두세요.")
+            } else if lastPathStatus != .satisfied {
+                show("Wi-Fi에 다시 연결됐어요.", duration: 4)
+            }
         }
     }
 }

@@ -176,7 +176,7 @@ final class WebViewController: UIViewController {
     @objc private func appBecameActive() {
         if presentedViewController == nil { activeWebView.becomeFirstResponder() }
         ExpiryMonitor.shared.refresh()
-        if let text = ExpiryMonitor.shared.bannerText() {
+        if let text = ExpiryMonitor.shared.bannerText(isOnWiFi: WarningCenter.shared.isOnWiFi) {
             WarningCenter.shared.show(text)
         }
         UpdateCheck.shared.checkIfDue { text in
@@ -215,6 +215,7 @@ final class WebViewController: UIViewController {
         let rumbleOn = AppSettings.shared.rumbleEnabled
         let sheet = UIAlertController(title: "GFN Rumble",
                                       message: "진동: " + (rumbleOn ? "켜짐" : "꺼짐")
+                                        + "\n네트워크: " + WarningCenter.shared.currentNetworkSummary
                                         + "\n서명: " + ExpiryMonitor.shared.statusText()
                                         + "\n받은 화질: " + (QualityAlerts.shared.lastSummary ?? "아직 없음 (게임 중에 확인)"),
                                       preferredStyle: .actionSheet)
@@ -222,6 +223,11 @@ final class WebViewController: UIViewController {
         sheet.addAction(UIAlertAction(title: rumbleOn ? "진동 끄기" : "진동 켜기", style: rumbleOn ? .destructive : .default) { _ in
             AppSettings.shared.rumbleEnabled = !rumbleOn
         })
+        if ExpiryMonitor.shared.isExpiringSoon {
+            sheet.addAction(UIAlertAction(title: "SideStore 열기 (무선 갱신)", style: .default) { [weak self] _ in
+                self?.openSideStore()
+            })
+        }
         sheet.addAction(UIAlertAction(title: "설정", style: .default) { [weak self] _ in
             self?.openSettings()
         })
@@ -284,11 +290,22 @@ final class WebViewController: UIViewController {
         }
     }
 
+    private func openSideStore() {
+        guard let url = URL(string: "sidestore://") else { return }
+        UIApplication.shared.open(url, options: [:]) { [weak self] ok in
+            guard !ok else { return }
+            self?.showInfo("SideStore를 열지 못했어요",
+                           "홈 화면에서 LocalDevVPN을 먼저 연결(Connect)한 뒤 SideStore 앱을 직접 열어 Refresh All을 눌러 주세요.")
+        }
+    }
+
     private func showStatus() {
         let manager = RumbleManager.shared
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         let lines = [
             "앱 버전: build-\(build) · 새 버전 확인: \(UpdateCheck.shared.lastResult)",
+            "네트워크: \(WarningCenter.shared.currentNetworkSummary)",
+            "받은 화질: \(QualityAlerts.shared.lastSummary ?? "아직 없음")",
             "브라우저 표시: \(BrowserIdentity.currentName) · \(MessageOrigin.statusText)",
             "진동 스위치: " + (AppSettings.shared.rumbleEnabled ? "켜짐" : "꺼짐")
                 + " · 게임 진동 " + (AppSettings.shared.gameRumbleEnabled ? "켜짐" : "꺼짐"),

@@ -134,22 +134,33 @@
       function tick() {
         if (pc.connectionState === 'closed') { clearInterval(timer); return; }
         pc.getStats().then(function (report) {
+          var videoStat = null, rttSec = 0, nominatedFound = false;
           report.forEach(function (s) {
-            if (s.type !== 'inbound-rtp' || s.kind !== 'video') return;
-            if (!started) { started = Date.now(); post({ type: 'streamStarted' }); }
-            var frames = s.framesDecoded || 0;
-            var lost = s.packetsLost || 0, recv = s.packetsReceived || 0;
-            var dLost = lost - lastLost, dRecv = recv - lastRecv;
-            post({
-              type: 'stats',
-              width: s.frameWidth || 0,
-              height: s.frameHeight || 0,
-              fps: lastFrames ? (frames - lastFrames) / 5 : (s.framesPerSecond || 0),
-              loss: dLost > 0 && dRecv + dLost > 0 ? (100 * dLost) / (dRecv + dLost) : 0,
-              seconds: (Date.now() - started) / 1000
-            });
-            lastFrames = frames; lastLost = lost; lastRecv = recv;
+            if (s.type === 'inbound-rtp' && s.kind === 'video') {
+              videoStat = s;
+            } else if (s.type === 'candidate-pair' && s.state === 'succeeded' && typeof s.currentRoundTripTime === 'number') {
+              if (s.nominated || !nominatedFound) {
+                rttSec = s.currentRoundTripTime;
+                if (s.nominated) nominatedFound = true;
+              }
+            }
           });
+          if (!videoStat) return;
+          if (!started) { started = Date.now(); post({ type: 'streamStarted' }); }
+          var frames = videoStat.framesDecoded || 0;
+          var lost = videoStat.packetsLost || 0, recv = videoStat.packetsReceived || 0;
+          var dLost = lost - lastLost, dRecv = recv - lastRecv;
+          var rttMs = rttSec > 0 ? Math.round(rttSec * 1000) : 0;
+          post({
+            type: 'stats',
+            width: videoStat.frameWidth || 0,
+            height: videoStat.frameHeight || 0,
+            fps: lastFrames ? (frames - lastFrames) / 5 : (videoStat.framesPerSecond || 0),
+            loss: dLost > 0 && dRecv + dLost > 0 ? (100 * dLost) / (dRecv + dLost) : 0,
+            rtt: rttMs,
+            seconds: (Date.now() - started) / 1000
+          });
+          lastFrames = frames; lastLost = lost; lastRecv = recv;
         }).catch(function () {});
       }
       timer = setInterval(tick, 5000);
